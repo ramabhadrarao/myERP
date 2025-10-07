@@ -14,11 +14,12 @@ const generateToken = (user) => {
 const login = async (req, res) => {
   try {
     const { username, password } = req.body;
+    
+    console.log('Login attempt for username:', username);
+    
     if (!username || !password) {
       return res.status(400).json({ message: 'Username and password are required' });
     }
-    
-    console.log('Login attempt:', { username });
     
     const user = await User.findOne({
       where: { username },
@@ -34,14 +35,22 @@ const login = async (req, res) => {
 
     if (!user) {
       console.log('User not found:', username);
-      return res.status(401).json({ message: 'Invalid credentials' });
+      return res.status(401).json({ message: 'Invalid credentials - user not found' });
+    }
+    
+    console.log('User found, checking password...');
+    console.log('User active status:', user.isActive);
+    
+    if (!user.isActive) {
+      return res.status(401).json({ message: 'User account is inactive' });
     }
     
     const isValidPassword = await bcrypt.compare(password, user.password);
-    console.log('Password check:', { username, isValid: isValidPassword });
+    console.log('Password validation result:', isValidPassword);
     
     if (!isValidPassword) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      console.log('Invalid password for user:', username);
+      return res.status(401).json({ message: 'Invalid credentials - wrong password' });
     }
 
     // Update last login
@@ -49,11 +58,17 @@ const login = async (req, res) => {
 
     // Generate menu based on user permissions
     const userPermissions = new Set();
-    user.groups.forEach(group => {
-      group.permissions.forEach(permission => {
-        userPermissions.add(`${permission.resource}.${permission.action}`);
+    if (user.groups && user.groups.length > 0) {
+      user.groups.forEach(group => {
+        if (group.permissions && group.permissions.length > 0) {
+          group.permissions.forEach(permission => {
+            userPermissions.add(`${permission.resource}.${permission.action}`);
+          });
+        }
       });
-    });
+    }
+
+    console.log('User permissions:', Array.from(userPermissions));
 
     // Fetch allowed menus based on permissions
     const menus = await Menu.findAll({
@@ -63,10 +78,12 @@ const login = async (req, res) => {
 
     // Filter menus based on permissions
     const allowedMenus = menus.filter(menu => 
-      userPermissions.has(`${menu.resource}.view`)
+      userPermissions.has(`${menu.resource}.view`) || userPermissions.has('*.view') || userPermissions.has('*.*')
     );
 
     const token = generateToken(user);
+
+    console.log('Login successful for user:', username);
 
     res.json({
       token,
@@ -78,6 +95,7 @@ const login = async (req, res) => {
       menus: allowedMenus
     });
   } catch (error) {
+    console.error('Login error:', error);
     res.status(500).json({
       message: 'Error during login',
       error: error.message

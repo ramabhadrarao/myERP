@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { store } from './store';
 import LoginPage from './pages/LoginPage';
 import DashboardLayout from './components/DashboardLayout';
+import Dashboard from './pages/Dashboard'; // ADD THIS
 import UserManagement from './pages/UserManagement';
 import GroupManagement from './pages/GroupManagement';
 import MenuManagement from './pages/MenuManagement';
@@ -25,16 +26,16 @@ const App: React.FC = () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
-            path="/"
+            path="/*"
             element={
               <PrivateRoute>
                 <DashboardLayout>
                   <Routes>
-                    <Route path="/dashboard" element={<div>Dashboard Content</div>} />
+                    <Route path="/dashboard" element={<Dashboard />} /> {/* UPDATED */}
                     <Route path="/users" element={<UserManagement />} />
                     <Route path="/groups" element={<GroupManagement />} />
                     <Route path="/menus" element={<MenuManagement />} />
-                    <Route index element={<Navigate to="/dashboard" replace />} />
+                    <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   </Routes>
                 </DashboardLayout>
               </PrivateRoute>
